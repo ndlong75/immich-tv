@@ -3,6 +3,11 @@ package nl.giejay.android.tv.immich.api.model
 import java.io.Serializable
 
 data class Folder(val path: String, val children: MutableList<Folder>, val parent: Folder?) : Serializable {
+    // parent <-> children is a cycle: the generated equals/hashCode recurse forever (StackOverflowError).
+    override fun equals(other: Any?): Boolean = other is Folder && other.getFullPath() == getFullPath()
+    override fun hashCode(): Int = getFullPath().hashCode()
+    override fun toString(): String = "Folder(${getFullPath()})"
+
     fun hasPath(dir: String): Folder? {
         return children.find { it.path == dir }
     }

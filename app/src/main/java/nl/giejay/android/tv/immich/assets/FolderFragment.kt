@@ -68,9 +68,12 @@ class FolderFragment : VerticalCardGridFragment<Item>() {
         if (rootFolder == null) {
             val listFolders = apiClient.listFolders()
             return listFolders.map {
-                rootFolder = it
-                val folderAssets = apiClient.listAssetsForFolder(it.path).getOrElse { emptyList() }.map { Item(it) }
-                it.children.map { Item(it) } + folderAssets.map { Item(it) }
+                // Absolute library paths (/mnt/disk/user/...) give a chain of single folders: start at the first real choice.
+                var top = it
+                while (top.children.size == 1) top = top.children.first()
+                rootFolder = top
+                val folderAssets = apiClient.listAssetsForFolder(top.getFullPath()).getOrElse { emptyList() }.map { Item(it) }
+                top.children.map { Item(it) } + folderAssets.map { Item(it) }
             }
         }
         return Either.Right(emptyList())
