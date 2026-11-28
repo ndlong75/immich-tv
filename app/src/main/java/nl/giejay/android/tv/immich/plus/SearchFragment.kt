@@ -43,6 +43,7 @@ class SearchFragment : RowsSupportFragment() {
                     p.await() to c.await()
                 }
             }
+            launch(Dispatchers.IO) { PlusApi.get().warmUp() }
             people = p.sortedByDescending { it.assetCount ?: 0 }.map { PlusItem.PersonItem(it) }
             places = c.map { PlusItem.PlaceItem(it.exifInfo!!.city!!, it) }
             if (isAdded && query == null) renderSuggestions()
@@ -66,35 +67,40 @@ class SearchFragment : RowsSupportFragment() {
         remember(q)
         rowsAdapter.clear()
         addRow("Search", listOf(searchBox(), PlusItem.Chip("Clear") { query = null; renderSuggestions() }), chipPresenter)
+        val needle = q.lowercase()
+        val matchPeople = people.filter { it.person.name.orEmpty().lowercase().contains(needle) }
+        val matchPlaces = places.filter { it.city.lowercase().contains(needle) }
+        if (matchPeople.isNotEmpty()) addRow("People", matchPeople, ForYouFragment.personPresenter)
+        if (matchPlaces.isNotEmpty()) addRow("Places", matchPlaces, ForYouFragment.placePresenter)
+        val status = addRow("Searching for \"$q\"…", emptyList(), chipPresenter)
+        // Each source shows up as soon as it answers; smart search can be slow on a cold server.
         lifecycleScope.launch {
             val plus = PlusApi.get()
-            val (smart, ocr) = withContext(Dispatchers.IO) {
-                coroutineScope {
-                    val s = async { plus.smartSearch(q, 80).getOrNull().orEmpty() }
-                    val o = async { plus.textInPhotos(q, 40).getOrNull().orEmpty() }
-                    s.await() to o.await()
-                }
-            }
+            val smartJob = async(Dispatchers.IO) { plus.smartSearch(q, 80).getOrNull().orEmpty() }
+            val ocrJob = async(Dispatchers.IO) { plus.textInPhotos(q, 40).getOrNull().orEmpty() }
+            val smart = smartJob.await()
             if (!isAdded || query != q) return@launch
-            val needle = q.lowercase()
-            val matchPeople = people.filter { it.person.name.orEmpty().lowercase().contains(needle) }
-            val matchPlaces = places.filter { it.city.lowercase().contains(needle) }
-            if (matchPeople.isNotEmpty()) addRow("People", matchPeople, ForYouFragment.personPresenter)
-            if (matchPlaces.isNotEmpty()) addRow("Places", matchPlaces, ForYouFragment.placePresenter)
-            if (smart.isNotEmpty()) addRow("Photos matching \"$q\"", smart.map { PlusItem.Photo(it, smart) }, ForYouFragment.photoPresenter)
-            val ocrOnly = ocr.filter { a -> smart.none { it.id == a.id } }
+            if (smart.isNotEmpty()) {
+                addRow("Photos matching \"$q\"", smart.map { PlusItem.Photo(it, smart) }, ForYouFragment.photoPresenter, at = rowsAdapter.indexOf(status))
+            }
+            val ocrOnly = ocrJob.await().filter { a -> smart.none { it.id == a.id } }
+            if (!isAdded || query != q) return@launch
+            rowsAdapter.remove(status)
             if (ocrOnly.isNotEmpty()) addRow("Text in photos", ocrOnly.map { PlusItem.Photo(it, ocrOnly) }, ForYouFragment.photoPresenter)
             if (smart.isEmpty() && ocrOnly.isEmpty() && matchPeople.isEmpty() && matchPlaces.isEmpty()) {
                 addRow("No results for \"$q\"", IDEAS.map { idea -> PlusItem.Chip(idea) { run(idea) } }, chipPresenter)
             }
-            setSelectedPosition(if (rowsAdapter.size() > 1) 1 else 0, true)
         }
     }
 
-    private fun addRow(title: String, items: List<PlusItem>, presenter: androidx.leanback.widget.Presenter) {
-        val row = ArrayObjectAdapter(presenter).apply { addAll(0, items) }
-        rowsAdapter.add(ListRow(HeaderItem(rowsAdapter.size().toLong(), title), row))
+    private fun addRow(title: String, items: List<PlusItem>, presenter: androidx.leanback.widget.Presenter, at: Int = -1): ListRow {
+        val row = ListRow(HeaderItem(rowsAdapter.size().toLong(), title), ArrayObjectAdapter(presenter).apply { addAll(0, items) })
+        if (at in 0..rowsAdapter.size()) rowsAdapter.add(at, row) else rowsAdapter.add(row)
+        return row
     }
+
+    // Start rows near the top instead of below Leanback's title area.
+    override fun setAlignment(windowAlignOffsetFromTop: Int) = super.setAlignment(plusTopOffset())
 
     private fun recent(): List<String> =
         PreferenceManager.sharedPreference.getString(RECENT_KEY, "").orEmpty().split('\n').filter { it.isNotBlank() }

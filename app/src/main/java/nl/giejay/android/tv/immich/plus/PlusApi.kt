@@ -16,6 +16,7 @@ import retrofit2.http.POST
 import retrofit2.http.Query
 import java.time.Instant
 import java.time.temporal.ChronoUnit
+import java.util.concurrent.TimeUnit
 
 /** Endpoints used only by this fork's extra screens (Immich v3 API). Kept apart from upstream's ApiService. */
 interface PlusService {
@@ -66,7 +67,9 @@ data class ShareLinkResponse(val key: String?, val slug: String?)
 
 class PlusApi private constructor(val config: ApiClientConfig) {
     private val service: PlusService = Retrofit.Builder()
-        .client(ApiClientFactory.getClient(config.disableSslVerification, config.apiKey, config.debugMode))
+        // Smart search waits for the server to load its CLIP model on the first query (10-30 s).
+        .client(ApiClientFactory.getClient(config.disableSslVerification, config.apiKey, config.debugMode)
+            .newBuilder().readTimeout(60, TimeUnit.SECONDS).build())
         .addConverterFactory(GsonConverterFactory.create())
         .baseUrl("${config.hostName}/api/")
         .build()
@@ -74,6 +77,9 @@ class PlusApi private constructor(val config: ApiClientConfig) {
 
     suspend fun smartSearch(query: String, size: Int = 60): Either<String, List<Asset>> =
         executeAPICall(200) { service.smart(SmartSearchBody(query, size)) }.map { it.assets.items }
+
+    /** Tiny query so the server loads its search model before the user types. */
+    suspend fun warmUp() { smartSearch("photo", 1) }
 
     suspend fun textInPhotos(text: String, size: Int = 30): Either<String, List<Asset>> =
         executeAPICall(200) { service.metadata(MetadataSearchBody(ocr = text, size = size)) }.map { it.assets.items }

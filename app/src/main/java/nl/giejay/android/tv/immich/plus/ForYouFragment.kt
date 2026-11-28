@@ -96,6 +96,9 @@ class ForYouFragment : RowsSupportFragment() {
 
     private fun onClick(item: Any?) = handlePlusClick(this, item)
 
+    // Start rows near the top instead of below Leanback's title area.
+    override fun setAlignment(windowAlignOffsetFromTop: Int) = super.setAlignment(plusTopOffset())
+
     data class RowSpec(val title: String, val presenter: Presenter)
 
     companion object {
@@ -107,6 +110,8 @@ class ForYouFragment : RowsSupportFragment() {
         private val albumPresenter = PlusCardPresenter(240, 160)
     }
 }
+
+internal fun plusTopOffset(): Int = (56 * android.content.res.Resources.getSystem().displayMetrics.density).toInt()
 
 /** Rows without Leanback's zoom/dim/shadow; the cards animate themselves. */
 fun plusRowPresenter() = ListRowPresenter(FocusHighlight.ZOOM_FACTOR_NONE, false).apply {
