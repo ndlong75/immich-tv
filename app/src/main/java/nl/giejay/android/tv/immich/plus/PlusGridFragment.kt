@@ -21,10 +21,10 @@ class PlusGridFragment : VerticalGridSupportFragment() {
         super.onCreate(savedInstanceState)
         val city = requireArguments().getString(ARG_CITY).orEmpty()
         title = city
-        gridPresenter = VerticalGridPresenter(FocusHighlight.ZOOM_FACTOR_NONE, false).apply {
+        setGridPresenter(VerticalGridPresenter(FocusHighlight.ZOOM_FACTOR_NONE, false).apply {
             numberOfColumns = 5
             shadowEnabled = false
-        }
+        })
         adapter = items
         onItemViewClickedListener = OnItemViewClickedListener { _, item, _, _ -> handlePlusClick(this, item) }
         lifecycleScope.launch {
