@@ -1,5 +1,8 @@
 package nl.giejay.android.tv.immich.settings
 
+import nl.giejay.android.tv.immich.plus.checkForUpdate
+import nl.giejay.android.tv.immich.plus.showChangelog
+
 import android.app.Activity
 import androidx.leanback.app.RowsSupportFragment
 import androidx.leanback.widget.ArrayObjectAdapter
@@ -87,6 +90,12 @@ class SettingsFragment : RowsSupportFragment() {
                             findNavController().navigate(
                                 HomeFragmentDirections.actionGlobalToSettingsDialog(HomeScreenChannelsPrefScreen.key)
                             )
+                        },
+                        SettingsCard("What's new", null, "plus_whatsnew", "plus_ic_whatsnew", "plus_ic_whatsnew") {
+                            showChangelog()
+                        },
+                        SettingsCard("Check for updates", null, "plus_update", "plus_ic_update", "plus_ic_update") {
+                            checkForUpdate()
                         },
                         SettingsCard(
                             ImmichApplication.appContext!!.getString(R.string.debug),

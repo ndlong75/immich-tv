@@ -10,7 +10,7 @@ class StaticMetaDataProvider(private val value: String?) : MetaDataProvider {
     override suspend fun getValue(): String? = value
 }
 
-data class SliderPerson(val id: String, val name: String?)
+data class SliderPerson(val id: String, val name: String?, val detail: String? = null)
 
 /** Detail shown by the info panel: people in the photo and "label" to "value" lines. */
 data class SliderInfo(val people: List<SliderPerson>, val lines: List<Pair<String, String>>)

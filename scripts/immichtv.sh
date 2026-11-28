@@ -161,7 +161,15 @@ cmd_release() {
 
   # keep only the newest $KEEP_APKS APKs
   ls -1 "$APK_DIR"/ImmichTV-*.apk | sort -V | head -n -"$KEEP_APKS" | xargs -r rm -f --
+  write_version_json
   info "published: $APK_URL/$(basename "$(latest_apk)")"
+}
+
+# version.json is what the app's "Check for updates" reads; notes = this version's changelog entry.
+write_version_json() {
+  local notes; notes=$(awk 'NR>1 && /^$/ {exit} NR>1' app/src/main/assets/changelog.txt 2>/dev/null)
+  python3 -c 'import json,sys; print(json.dumps({"versionCode": int(sys.argv[1]), "versionName": sys.argv[2], "apk": sys.argv[3], "notes": sys.argv[4]}))' \
+    "$(version_code)" "$(version_name)" "$(basename "$(latest_apk)")" "$notes" > "$APK_DIR/version.json"
 }
 
 latest_apk() { ls -1 "$APK_DIR"/ImmichTV-*.apk | sort -V | tail -1; }

@@ -6,7 +6,8 @@ data class Person(
     val name: String?,
     val id: UUID,
     val thumbnailPath: String,
-    val assetCount: Int? = null
+    val assetCount: Int? = null,
+    val birthDate: String? = null
 )
 
 data class PersonStatistics(val assets: Int)

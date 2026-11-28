@@ -15,8 +15,8 @@ android {
         applicationId "nl.giejay.android.tv.immich"
         minSdkVersion 24
         targetSdkVersion 37
-        versionCode 161
-        versionName "6.1.14"
+        versionCode 162
+        versionName "6.1.15"
 
         // Fire TV / Android TV boxes are ARM only; dropping x86 roughly halves the APK.
         ndk {

@@ -1,0 +1,16 @@
+6.1.15
+- New "For you" start page: memories, recent photos, people, places, favorites and albums. Opens instantly from cache.
+- Search: find photos by what is in them (e.g. "beach", "birthday"), by text inside photos, by people and places.
+- Places: photos grouped by city.
+- Send to phone: in the photo viewer press Up, choose "Send to phone" and scan the QR code.
+- Ages: the viewer shows each person's age in the photo. Set a birthday by holding OK on a person in People, or press Menu on a person's page.
+- People sorted by number of photos.
+- Folders no longer crashes.
+- Sidebar: clear highlight on the selected item. Partners tab removed.
+- Settings: "What's new" and "Check for updates" (installs new versions from the home server).
+
+6.1.14
+- Updated to Immich TV 7.0: people screensaver, random sort in albums, favorites filter.
+
+6.1.13
+- Email/password login, archive by holding OK, zoom and info panel in the viewer, jump to date.

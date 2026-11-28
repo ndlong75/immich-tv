@@ -224,6 +224,7 @@ class InfoPanelPlugin(
                     Glide.with(ctx).load(avatarUrl(person)).circleCrop().into(this)
                 })
                 row.addView(label(ctx, person.name?.takeIf { it.isNotBlank() } ?: "?", 12f, false))
+                person.detail?.let { row.addView(label(ctx, it, 11f, false).apply { alpha = 0.75f }) }
             } else {
                 row.addView(label(ctx, if (index == people.size) "Show in timeline" else "Send to phone", 14f, true))
             }

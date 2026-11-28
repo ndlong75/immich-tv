@@ -19,6 +19,8 @@
 
     <!-- Access internet-based media -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- fork: self-update from the home server -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Donation -->
     <uses-permission android:name="com.android.vending.BILLING" />
 
@@ -134,6 +136,16 @@
             android:name="com.google.android.gms.cast.tv.RECEIVER_OPTIONS_PROVIDER_CLASS_NAME"
             android:value="nl.giejay.android.tv.immich.castconnect.CastReceiverOptionsProvider" />
 
+        <!-- fork: hands the downloaded update APK to the system installer -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.plusfiles"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/plus_file_paths" />
+        </provider>
     </application>
 
 </manifest>

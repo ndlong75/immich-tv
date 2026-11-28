@@ -13,6 +13,11 @@ import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.PUT
+import retrofit2.http.Path
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.http.Query
 import java.time.Instant
 import java.time.temporal.ChronoUnit
@@ -31,6 +36,12 @@ interface PlusService {
 
     @GET("search/person")
     suspend fun people(@Query("name") name: String): Response<List<Person>>
+
+    @GET("people/{id}")
+    suspend fun person(@Path("id") id: String): Response<Person>
+
+    @PUT("people/{id}")
+    suspend fun updatePerson(@Path("id") id: String, @Body body: RequestBody): Response<Person>
 
     @POST("shared-links")
     suspend fun shareLink(@Body body: ShareLinkBody): Response<ShareLinkResponse>
@@ -99,6 +110,14 @@ class PlusApi private constructor(val config: ApiClientConfig) {
 
     suspend fun people(name: String): Either<String, List<Person>> =
         executeAPICall(200) { service.people(name) }.map { list -> list.filter { !it.name.isNullOrBlank() } }
+
+    suspend fun person(id: String): Either<String, Person> = executeAPICall(200) { service.person(id) }
+
+    /** [date] as yyyy-MM-dd, or null to remove. Sent as raw JSON because Gson drops nulls. */
+    suspend fun setBirthDate(personId: String, date: String?): Either<String, Person> {
+        val json = "{\"birthDate\":${date?.let { "\"$it\"" } ?: "null"}}"
+        return executeAPICall(200) { service.updatePerson(personId, json.toRequestBody("application/json".toMediaType())) }
+    }
 
     /** Public link to one photo, valid for 7 days. */
     suspend fun shareUrl(assetId: String): Either<String, String> =

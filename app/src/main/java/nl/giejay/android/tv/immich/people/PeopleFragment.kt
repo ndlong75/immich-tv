@@ -1,5 +1,8 @@
 package nl.giejay.android.tv.immich.people
 
+import nl.giejay.android.tv.immich.plus.currentAge
+import nl.giejay.android.tv.immich.plus.editBirthday
+
 import android.os.Bundle
 import android.view.View
 import androidx.navigation.fragment.findNavController
@@ -77,13 +80,23 @@ class PeopleFragment : VerticalCardGridFragment<Person>() {
         )
     }
 
+    /** Hold OK on a person to set their birthday. */
+    override fun onItemLongClicked(card: Card) {
+        if (selectionMode) return
+        val person = assets.firstOrNull { it.id.toString() == card.id } ?: return
+        editBirthday(person) { birth ->
+            assets = assets.map { if (it.id == person.id) it.copy(birthDate = birth) else it }
+            resortItems()
+        }
+    }
+
     override fun getBackgroundPicture(it: Person): String? {
         return null
     }
 
     override fun createCard(a: Person): Card {
         return Card(
-            (a.name ?: "Unknown") + (a.assetCount?.let { " ($it)" } ?: ""),
+            (a.name ?: "Unknown") + (currentAge(a.birthDate)?.let { ", $it" } ?: "") + (a.assetCount?.let { " ($it)" } ?: ""),
             "",
             a.id.toString(),
             ApiUtil.getPersonThumbnail(a.id),

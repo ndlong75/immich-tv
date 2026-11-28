@@ -1,5 +1,6 @@
 package nl.giejay.android.tv.immich.slider
 
+import nl.giejay.android.tv.immich.plus.ageLabel
 import nl.giejay.android.tv.immich.plus.sendToPhone
 import nl.giejay.android.tv.immich.api.ApiClientFactory
 import android.annotation.SuppressLint
@@ -108,7 +109,9 @@ class ImmichMediaSlider : MediaSliderFragment() {
             loadInfo = { item ->
                 val asset = apiClient.getAsset(item.id).getOrNull()
                 SliderInfo(
-                    people = asset?.people.orEmpty().map { SliderPerson(it.id.toString(), it.name) },
+                    people = asset?.people.orEmpty().map {
+                        SliderPerson(it.id.toString(), it.name, ageLabel(it.birthDate, asset?.exifInfo?.dateTimeOriginal ?: asset?.fileCreatedAt))
+                    },
                     lines = asset?.let { AssetInfoFormatter.lines(it) }.orEmpty()
                 )
             },
