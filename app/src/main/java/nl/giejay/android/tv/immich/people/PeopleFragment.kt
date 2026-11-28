@@ -2,6 +2,7 @@ package nl.giejay.android.tv.immich.people
 
 import nl.giejay.android.tv.immich.plus.currentAge
 import nl.giejay.android.tv.immich.plus.editBirthday
+import nl.giejay.android.tv.immich.plus.showHint
 
 import android.os.Bundle
 import android.view.View
@@ -27,6 +28,7 @@ class PeopleFragment : VerticalCardGridFragment<Person>() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        if (!selectionMode) showHint("Hold OK on a person to set their birthday")
         selectionTypeKey =
         when (selectionType) {
             SelectionType.SET_SCREENSAVER -> {

@@ -10,6 +10,7 @@ import nl.giejay.android.tv.immich.api.model.Person
 import nl.giejay.android.tv.immich.plus.PlusApi
 import nl.giejay.android.tv.immich.plus.currentAge
 import nl.giejay.android.tv.immich.plus.editBirthday
+import nl.giejay.android.tv.immich.plus.showHint
 import arrow.core.Either
 import nl.giejay.android.tv.immich.api.ApiClient
 import nl.giejay.android.tv.immich.api.model.Asset
@@ -29,6 +30,11 @@ class PersonAssetsFragment : GenericAssetFragment() {
             birthDate = withContext(Dispatchers.IO) { PlusApi.get().person(personId).getOrNull()?.birthDate }
             if (isAdded) title = titleText()
         }
+    }
+
+    override fun onViewCreated(view: android.view.View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        showHint("Press ☰ Menu to set a birthday or jump to a date")
     }
 
     private fun titleText() = personName + (currentAge(birthDate)?.let { " · age $it" } ?: "")

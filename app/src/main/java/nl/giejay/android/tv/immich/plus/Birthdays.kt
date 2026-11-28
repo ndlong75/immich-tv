@@ -62,3 +62,25 @@ fun Fragment.editBirthday(person: Person, onSaved: (String?) -> Unit) {
     }
     dialog.show()
 }
+
+/** Small pill at the bottom of a page telling which remote button does what. */
+fun Fragment.showHint(text: String) {
+    val root = view as? android.widget.FrameLayout ?: return
+    val ctx = root.context
+    root.findViewWithTag<android.view.View>("plus_hint")?.let { root.removeView(it) }
+    root.addView(android.widget.TextView(ctx).apply {
+        tag = "plus_hint"
+        this.text = text
+        textSize = 15f
+        setTextColor(android.graphics.Color.parseColor("#E8EAED"))
+        setPadding(ctx.dp(20), ctx.dp(8), ctx.dp(20), ctx.dp(8))
+        background = android.graphics.drawable.GradientDrawable().apply {
+            setColor(android.graphics.Color.parseColor("#CC2A2A2E"))
+            cornerRadius = ctx.dp(20).toFloat()
+        }
+    }, android.widget.FrameLayout.LayoutParams(
+        android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+        android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+        android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL
+    ).apply { bottomMargin = ctx.dp(20) })
+}
