@@ -311,4 +311,14 @@
             app:popUpTo="@id/noFirebaseFragment"
             app:popUpToInclusive="true" />
     </fragment>
+    <!-- fork: photos of one place, opened from For you / Search -->
+    <fragment
+        android:id="@+id/plusGridFragment"
+        android:name="nl.giejay.android.tv.immich.plus.PlusGridFragment"
+        android:label="PlusGridFragment">
+        <argument
+            android:name="city"
+            app:argType="string" />
+    </fragment>
+
 </navigation>

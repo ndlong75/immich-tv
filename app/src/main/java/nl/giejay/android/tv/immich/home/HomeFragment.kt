@@ -22,7 +22,8 @@ import nl.giejay.android.tv.immich.album.AlbumFragment
 import nl.giejay.android.tv.immich.assets.AllAssetFragment
 import nl.giejay.android.tv.immich.assets.FolderFragment
 import nl.giejay.android.tv.immich.assets.RandomAssetsFragment
-import nl.giejay.android.tv.immich.partners.PartnersFragment
+import nl.giejay.android.tv.immich.plus.ForYouFragment
+import nl.giejay.android.tv.immich.plus.SearchFragment
 import nl.giejay.android.tv.immich.people.PeopleFragment
 import nl.giejay.android.tv.immich.settings.SettingsFragment
 import nl.giejay.android.tv.immich.shared.fragment.GridFragment
@@ -55,7 +56,7 @@ class HomeFragment : BrowseSupportFragment() {
             val name = row?.headerItem?.name ?: "-"
             // Timeline is a full-bleed mosaic — never show the Leanback page title there
             // (it flashes and slides away when entering the page).
-            if (name == getString(R.string.timeline)) {
+            if (name == getString(R.string.timeline) || name == FOR_YOU || name == SEARCH) {
                 title = ""
                 showTitle(false)
             } else {
@@ -156,9 +157,12 @@ class HomeFragment : BrowseSupportFragment() {
     }
 
     companion object {
+        const val FOR_YOU = "For you"
+        const val SEARCH = "Search"
         private val HEADERS: List<Header> = listOf(
+            Header(FOR_YOU) { ForYouFragment() },
+            Header(SEARCH) { SearchFragment() },
             Header(ImmichApplication.appContext!!.getString(R.string.timeline)) { TimelineFragment() },
-            Header(ImmichApplication.appContext!!.getString(R.string.partners)) { PartnersFragment() },
             Header(ImmichApplication.appContext!!.getString(R.string.albums)) {
                 AlbumFragment().apply {
                     arguments = bundleOf("selectionMode" to false)

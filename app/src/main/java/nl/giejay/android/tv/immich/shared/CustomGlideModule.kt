@@ -54,6 +54,9 @@ class CustomGlideModule : AppGlideModule() {
     }
 
     override fun applyOptions(context: Context, builder: GlideBuilder) {
+        // Fire TV sticks are short on storage: cap the image cache, smaller when space is low.
+        val mb = if (context.cacheDir.usableSpace < 500L * 1024 * 1024) 60L else 150L
+        builder.setDiskCache(com.bumptech.glide.load.engine.cache.InternalCacheDiskCacheFactory(context, mb * 1024 * 1024))
     }
 
     override fun registerComponents(

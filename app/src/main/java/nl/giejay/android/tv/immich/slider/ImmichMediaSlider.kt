@@ -1,5 +1,6 @@
 package nl.giejay.android.tv.immich.slider
 
+import nl.giejay.android.tv.immich.plus.sendToPhone
 import nl.giejay.android.tv.immich.api.ApiClientFactory
 import android.annotation.SuppressLint
 import android.os.Bundle
@@ -118,7 +119,8 @@ class ImmichMediaSlider : MediaSliderFragment() {
                     bundleOf("personId" to person.id, "personName" to (person.name ?: "Unknown"))
                 )
             },
-            onShowInTimeline = { showInTimeline(it, apiClient) }
+            onShowInTimeline = { showInTimeline(it, apiClient) },
+            onSendToPhone = { sendToPhone(it.id) }
         )
         config.viewPlugins += infoPanel
         config.keyEventPlugins = listOf(infoPanel) + config.keyEventPlugins

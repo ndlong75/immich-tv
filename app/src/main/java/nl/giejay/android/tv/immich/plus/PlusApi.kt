@@ -1,0 +1,111 @@
+package nl.giejay.android.tv.immich.plus
+
+import arrow.core.Either
+import nl.giejay.android.tv.immich.api.ApiClientConfig
+import nl.giejay.android.tv.immich.api.ApiClientFactory
+import nl.giejay.android.tv.immich.api.model.Asset
+import nl.giejay.android.tv.immich.api.model.Person
+import nl.giejay.android.tv.immich.api.model.SearchResponse
+import nl.giejay.android.tv.immich.api.util.ApiUtil.executeAPICall
+import retrofit2.Response
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+import retrofit2.http.Body
+import retrofit2.http.GET
+import retrofit2.http.POST
+import retrofit2.http.Query
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+
+/** Endpoints used only by this fork's extra screens (Immich v3 API). Kept apart from upstream's ApiService. */
+interface PlusService {
+    @POST("search/smart")
+    suspend fun smart(@Body body: SmartSearchBody): Response<SearchResponse>
+
+    @POST("search/metadata")
+    suspend fun metadata(@Body body: MetadataSearchBody): Response<SearchResponse>
+
+    @GET("search/cities")
+    suspend fun cities(): Response<List<Asset>>
+
+    @GET("search/person")
+    suspend fun people(@Query("name") name: String): Response<List<Person>>
+
+    @POST("shared-links")
+    suspend fun shareLink(@Body body: ShareLinkBody): Response<ShareLinkResponse>
+}
+
+data class SmartSearchBody(
+    val query: String,
+    val size: Int = 60,
+    val page: Int = 1,
+    val withExif: Boolean = true,
+    val visibility: String = "timeline"
+)
+
+data class MetadataSearchBody(
+    val city: String? = null,
+    val ocr: String? = null,
+    val isFavorite: Boolean? = null,
+    val size: Int = 60,
+    val page: Int = 1,
+    val order: String = "desc",
+    val withExif: Boolean = true,
+    val visibility: String = "timeline"
+)
+
+data class ShareLinkBody(
+    val assetIds: List<String>,
+    val type: String = "INDIVIDUAL",
+    val allowDownload: Boolean = true,
+    val showMetadata: Boolean = true,
+    val expiresAt: String = Instant.now().plus(7, ChronoUnit.DAYS).toString()
+)
+
+data class ShareLinkResponse(val key: String?, val slug: String?)
+
+class PlusApi private constructor(val config: ApiClientConfig) {
+    private val service: PlusService = Retrofit.Builder()
+        .client(ApiClientFactory.getClient(config.disableSslVerification, config.apiKey, config.debugMode))
+        .addConverterFactory(GsonConverterFactory.create())
+        .baseUrl("${config.hostName}/api/")
+        .build()
+        .create(PlusService::class.java)
+
+    suspend fun smartSearch(query: String, size: Int = 60): Either<String, List<Asset>> =
+        executeAPICall(200) { service.smart(SmartSearchBody(query, size)) }.map { it.assets.items }
+
+    suspend fun textInPhotos(text: String, size: Int = 30): Either<String, List<Asset>> =
+        executeAPICall(200) { service.metadata(MetadataSearchBody(ocr = text, size = size)) }.map { it.assets.items }
+
+    suspend fun inCity(city: String, size: Int = 200): Either<String, List<Asset>> =
+        executeAPICall(200) { service.metadata(MetadataSearchBody(city = city, size = size)) }.map { it.assets.items }
+
+    suspend fun favorites(size: Int = 40): Either<String, List<Asset>> =
+        executeAPICall(200) { service.metadata(MetadataSearchBody(isFavorite = true, size = size)) }.map { it.assets.items }
+
+    suspend fun recent(size: Int = 40): Either<String, List<Asset>> =
+        executeAPICall(200) { service.metadata(MetadataSearchBody(size = size)) }.map { it.assets.items }
+
+    /** One asset per city, as cover photos. */
+    suspend fun cities(): Either<String, List<Asset>> =
+        executeAPICall(200) { service.cities() }.map { list -> list.filter { !it.exifInfo?.city.isNullOrBlank() } }
+
+    suspend fun people(name: String): Either<String, List<Person>> =
+        executeAPICall(200) { service.people(name) }.map { list -> list.filter { !it.name.isNullOrBlank() } }
+
+    /** Public link to one photo, valid for 7 days. */
+    suspend fun shareUrl(assetId: String): Either<String, String> =
+        executeAPICall(201) { service.shareLink(ShareLinkBody(listOf(assetId))) }.fold({ Either.Left(it) }, { r ->
+            val path = r.slug?.let { "s/$it" } ?: r.key?.let { "share/$it" }
+            if (path == null) Either.Left("No link returned") else Either.Right("${config.hostName.trimEnd('/')}/$path")
+        })
+
+    companion object {
+        @Volatile private var instance: PlusApi? = null
+        fun get(): PlusApi {
+            val config = ApiClientConfig.fromPrefs()
+            return instance?.takeIf { it.config == config } ?: PlusApi(config).also { instance = it }
+        }
+    }
+}
