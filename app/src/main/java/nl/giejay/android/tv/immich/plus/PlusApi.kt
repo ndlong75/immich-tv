@@ -43,6 +43,9 @@ interface PlusService {
     @PUT("people/{id}")
     suspend fun updatePerson(@Path("id") id: String, @Body body: RequestBody): Response<Person>
 
+    @GET("server/config")
+    suspend fun serverConfig(): Response<ServerConfig>
+
     @POST("shared-links")
     suspend fun shareLink(@Body body: ShareLinkBody): Response<ShareLinkResponse>
 }
@@ -75,6 +78,11 @@ data class ShareLinkBody(
 )
 
 data class ShareLinkResponse(val key: String?, val slug: String?)
+
+data class ServerConfig(val externalDomain: String?)
+
+/** Public address for share links when the server has no "External domain" set. */
+const val PUBLIC_SHARE_HOST = "https://pic.lovahari.net"
 
 class PlusApi private constructor(val config: ApiClientConfig) {
     private val service: PlusService = Retrofit.Builder()
@@ -119,12 +127,15 @@ class PlusApi private constructor(val config: ApiClientConfig) {
         return executeAPICall(200) { service.updatePerson(personId, json.toRequestBody("application/json".toMediaType())) }
     }
 
-    /** Public link to one photo, valid for 7 days. */
-    suspend fun shareUrl(assetId: String): Either<String, String> =
-        executeAPICall(201) { service.shareLink(ShareLinkBody(listOf(assetId))) }.fold({ Either.Left(it) }, { r ->
+    /** Public link to one photo, valid for 7 days, on the server's external domain (else [PUBLIC_SHARE_HOST]). */
+    suspend fun shareUrl(assetId: String): Either<String, String> {
+        val host = executeAPICall(200) { service.serverConfig() }.getOrNull()?.externalDomain
+            ?.takeIf { it.isNotBlank() } ?: PUBLIC_SHARE_HOST
+        return executeAPICall(201) { service.shareLink(ShareLinkBody(listOf(assetId))) }.fold({ Either.Left(it) }, { r ->
             val path = r.slug?.let { "s/$it" } ?: r.key?.let { "share/$it" }
-            if (path == null) Either.Left("No link returned") else Either.Right("${config.hostName.trimEnd('/')}/$path")
+            if (path == null) Either.Left("No link returned") else Either.Right("${host.trimEnd('/')}/$path")
         })
+    }
 
     companion object {
         @Volatile private var instance: PlusApi? = null
