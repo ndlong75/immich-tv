@@ -28,7 +28,8 @@ class PersonAssetsFragment : GenericAssetFragment() {
             order = "desc",
             endDate = jumpMonth?.atEndOfMonth()?.atTime(java.time.LocalTime.MAX),
             contentType = currentFilter,
-            personIds = listOf(UUID.fromString(personId))).map { it.assets }
+            personIds = listOf(UUID.fromString(personId)),
+            isFavorite = isFavoriteFilter).map { it.assets }
     }
 
     override suspend fun loadDateBuckets(apiClient: ApiClient) = apiClient.getTimeBuckets(personId = personId).getOrNull()

@@ -67,6 +67,8 @@
     <string name="recent">Recent</string>
     <string name="albums">Albums</string>
     <string name="timeline">Timeline</string>
+    <string name="partners">Partners</string>
+    <string name="partners_empty">No one is sharing their library with you. Partner sharing is set up in Immich\'s web interface.</string>
     <string name="this_month">This month</string>
     <string name="today">Today</string>
     <string name="yesterday">Yesterday</string>
@@ -117,11 +119,16 @@
     <string name="show_date_screensaver">Show date of asset in screensaver</string>
     <string name="show_clock">Show clock</string>
     <string name="show_clock_screensaver">Show clock in screensaver</string>
+    <string name="show_favorites_only">Show favorites only</string>
+    <string name="show_favorites_only_desc">Show only favorite photos</string>
     <string name="slide_new_asset_in">Slide the new asset in</string>
     <string name="slide_new_asset_in_desc">Slide the new asset in when transitioning</string>
     <string name="set_albums_screensaver">Set albums to show in screensaver</string>
     <string name="set_albums_screensaver_desc">Set albums to show in screensaver</string>
     <string name="set_albums_screensaver_error">Set the Immich albums to show in the screensaver settings</string>
+    <string name="set_people_screensaver">Set people to show in screensaver</string>
+    <string name="set_people_screensaver_desc">Set people to show in screensaver</string>
+    <string name="set_people_screensaver_error">Set the Immich people to show in the screensaver settings</string>
     <string name="customize_metadata">Customize metadata</string>
     <string name="configure_metadata_screensaver">Configure what to show in screensaver</string>
     <string name="include_videos">Include videos</string>

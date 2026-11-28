@@ -31,7 +31,9 @@ import nl.giejay.android.tv.immich.shared.prefs.PreferenceManager
 import nl.giejay.android.tv.immich.shared.prefs.SCREENSAVER_ALBUMS
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
+import nl.giejay.android.tv.immich.shared.prefs.SCREENSAVER_PEOPLE
 import timber.log.Timber
+import kotlin.collections.emptySet
 
 data class AuthSettings(val hostName: String, val email: String, val password: String) {
     fun isValid(): Boolean = hostName.isNotBlank() && email.isNotBlank() && password.isNotBlank()
@@ -127,6 +129,7 @@ class AuthFragmentStep2 : GuidedStepSupportFragment() {
                 val token = response.body()?.accessToken
                 if (response.isSuccessful && token != null) {
                     PreferenceManager.save(SCREENSAVER_ALBUMS, emptySet())
+                    PreferenceManager.save(SCREENSAVER_PEOPLE, emptySet())
                     PreferenceManager.sharedPreference.edit()
                         .putString("last_login_email", entry.email)
                         .putString("last_login_password", ApiKeyCipher.encrypt(entry.password))

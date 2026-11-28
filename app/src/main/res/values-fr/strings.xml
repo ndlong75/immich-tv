@@ -117,11 +117,16 @@
     <string name="show_date_screensaver">Afficher la date de l’élément dans l’écran de veille</string>
     <string name="show_clock">Afficher l’horloge</string>
     <string name="show_clock_screensaver">Afficher l’horloge dans l’écran de veille</string>
+    <string name="show_favorites_only">Uniquement les favoris de l’émission</string>
+    <string name="show_favorites_only_desc">Montrer seulement ses photos préférées</string>
     <string name="slide_new_asset_in">Faire glisser le nouvel élément</string>
     <string name="slide_new_asset_in_desc">Faire glisser le nouvel élément lors de la transition</string>
     <string name="set_albums_screensaver">Définir les albums à afficher dans l’écran de veille</string>
     <string name="set_albums_screensaver_desc">Définir les albums à afficher dans l’écran de veille</string>
     <string name="set_albums_screensaver_error">Définissez les albums Immich à afficher dans les paramètres de l’écran de veille</string>
+    <string name="set_people_screensaver">Définir les personnages pour afficher dans l’économiseur d’écran</string>
+    <string name="set_people_screensaver_desc">Définir les personnages pour afficher dans l’économiseur d’écran</string>
+    <string name="set_people_screensaver_error">Réglez les personnes Immich pour qu’elles apparaissent dans les paramètres de l’économiseur d’écran</string>
     <string name="customize_metadata">Personnaliser les métadonnées</string>
     <string name="configure_metadata_screensaver">Configurer ce qui doit être affiché dans l’écran de veille</string>
     <string name="include_videos">Inclure les vidéos</string>

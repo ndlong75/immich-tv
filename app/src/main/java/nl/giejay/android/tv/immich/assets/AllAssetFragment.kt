@@ -20,7 +20,8 @@ class AllAssetFragment : GenericAssetFragment() {
             if (currentSort == PhotosOrder.NEWEST_OLDEST) "desc" else "asc",
             fromDate = jumpFrom(),
             endDate = jumpTo(),
-            contentType = currentFilter).map { it.assets }
+            contentType = currentFilter,
+            isFavorite = isFavoriteFilter).map { it.assets }
     }
 
     override suspend fun loadDateBuckets(apiClient: ApiClient) = apiClient.getTimeBuckets().getOrNull()
