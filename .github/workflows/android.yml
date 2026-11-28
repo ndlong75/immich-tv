@@ -40,7 +40,7 @@ jobs:
     - name: Report build errors
       if: failure()
       run: |
-        grep -E '^e: |error: |^> |What went wrong' -A1 build.log | grep -v '^--$' | head -40 | while IFS= read -r l; do echo "::error::${l//%/%25}"; done
+        { grep -E '^e: |[Ee]rror: ' build.log; grep -A6 'What went wrong' build.log; } | grep -vE '^--$|> Task' | head -45 | while IFS= read -r l; do echo "::error::${l//%/%25}"; done
 
     - name: Upload Artifacts
       uses: actions/upload-artifact@v4
