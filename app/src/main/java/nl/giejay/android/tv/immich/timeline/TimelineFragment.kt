@@ -352,22 +352,18 @@ class TimelineFragment : BrandedSupportFragment(), BrowseSupportFragment.MainFra
         )
 
         rv.post {
-            contentWidthPx = (rv.width - rv.paddingStart - rv.paddingEnd).coerceAtLeast(1)
             // Recreated while the menu is already open (e.g. Photos → Timeline): never auto-enter.
             // Leave-off was captured when the user left Timeline; do not wipe it with a null focus.
             if (isBrowseShowingHeaders()) {
                 beginResumeFocusLock()
                 selectionRestored = false
             }
-
-            viewModel.setLayoutConfig(
-                widthPx = contentWidthPx,
-                rowHeightPx = rowHeightPx,
-                gapPx = gapPx,
-                todayLabel = getString(R.string.today),
-                yesterdayLabel = getString(R.string.yesterday)
-            )
-            viewModel.triggerRecomputeLayout()
+            applyContentWidth(rv)
+        }
+        // Created off-screen (e.g. "Show in timeline" from the viewer) the list can be 0 px wide
+        // at first: lay the mosaic out again once it has its real width.
+        rv.addOnLayoutChangeListener { v, left, _, right, _, oldLeft, _, oldRight, _ ->
+            if (right - left != oldRight - oldLeft) applyContentWidth(v)
         }
 
         viewLifecycleOwner.lifecycleScope.launch {
@@ -431,6 +427,20 @@ class TimelineFragment : BrandedSupportFragment(), BrowseSupportFragment.MainFra
             scrubberPreviewMoved = true
             commitJumpFromScrubber(bucketKey, exitToMosaic = true)
         }
+    }
+
+    private fun applyContentWidth(rv: View) {
+        val width = rv.width - rv.paddingStart - rv.paddingEnd
+        if (width <= 0 || width == contentWidthPx || !isAdded) return
+        contentWidthPx = width
+        viewModel.setLayoutConfig(
+            widthPx = contentWidthPx,
+            rowHeightPx = rowHeightPx,
+            gapPx = gapPx,
+            todayLabel = getString(R.string.today),
+            yesterdayLabel = getString(R.string.yesterday)
+        )
+        viewModel.triggerRecomputeLayout()
     }
 
     override fun onResume() {
