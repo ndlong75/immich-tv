@@ -38,19 +38,14 @@ class PeopleFragment : VerticalCardGridFragment<Person>() {
         }
     }
     override fun sortItems(items: List<Person>): List<Person> {
+        // Most photos first, then by name.
+        val sorted = items.sortedWith(compareByDescending<Person> { it.assetCount ?: 0 }.thenBy { it.name.orEmpty() })
         if(selectionMode) {
-            val sorted = items.sortedBy { it.name }
             val selected = sorted.filter { PreferenceManager.get(selectionTypeKey).contains(it.id.toString()) }
             val unselected = sorted.filter { !selected.contains(it) }
             return selected + unselected
-        } else {
-            try {
-                return items.sortedBy { it.name }
-            } catch (e: IllegalArgumentException) {
-                Timber.e(e, "Could not sort using sorting order: name")
-                return items
-            }
         }
+        return sorted
     }
 
     override suspend fun loadItems(
