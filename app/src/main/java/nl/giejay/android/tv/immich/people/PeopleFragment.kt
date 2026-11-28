@@ -16,7 +16,6 @@ import nl.giejay.android.tv.immich.shared.prefs.PreferenceManager
 import nl.giejay.android.tv.immich.shared.prefs.SCREENSAVER_PEOPLE
 import nl.giejay.android.tv.immich.shared.prefs.StringSetPref
 import nl.giejay.android.tv.immich.shared.prefs.ViewPrefScreen
-import timber.log.Timber
 
 class PeopleFragment : VerticalCardGridFragment<Person>() {
     private lateinit var selectionTypeKey: StringSetPref
