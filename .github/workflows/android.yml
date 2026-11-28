@@ -33,7 +33,14 @@ jobs:
         printf '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <string name="host_name">http://192.168.10.2:2283</string>\n    <string name="api_key">demo</string>\n    <string name="authentication_url">https://example.com</string>\n</resources>\n' > app/src/main/res/values/strings_other.xml
 
     - name: Build debug APK
-      run: ./gradlew assembleDebug
+      run: |
+        set -o pipefail
+        ./gradlew assembleDebug 2>&1 | tee build.log
+
+    - name: Report build errors
+      if: failure()
+      run: |
+        grep -E '^e: |error: |^> |What went wrong' -A1 build.log | grep -v '^--$' | head -40 | while IFS= read -r l; do echo "::error::${l//%/%25}"; done
 
     - name: Upload Artifacts
       uses: actions/upload-artifact@v4
