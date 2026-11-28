@@ -86,10 +86,20 @@ fun Fragment.openPlace(city: String) =
     findNavController().navigate(R.id.plusGridFragment, bundleOf(PlusGridFragment.ARG_CITY to city))
 
 /** Shows a QR code that opens the photo on a phone (Immich share link, valid 7 days). */
-fun Fragment.sendToPhone(assetId: String) {
+fun Fragment.sendToPhone(assetId: String) = sendToPhone(listOf(assetId))
+
+fun Fragment.sendToPhone(assetIds: List<String>) {
+    if (assetIds.isEmpty()) return
+    showShareQr(if (assetIds.size == 1) "1 photo" else "${assetIds.size} photos") { PlusApi.get().shareUrl(assetIds) }
+}
+
+fun Fragment.sendAlbumToPhone(albumId: String, albumName: String) =
+    showShareQr("Album: $albumName") { PlusApi.get().shareAlbumUrl(albumId) }
+
+private fun Fragment.showShareQr(what: String, makeLink: suspend () -> arrow.core.Either<String, String>) {
     val ctx = requireContext()
-    viewLifecycleOwner.lifecycleScope.launch {
-        val result = withContext(Dispatchers.IO) { PlusApi.get().shareUrl(assetId) }
+    lifecycleScope.launch {
+        val result = withContext(Dispatchers.IO) { makeLink() }
         if (!isAdded) return@launch
         result.fold(
             { Toast.makeText(ctx, "Could not create link: $it", Toast.LENGTH_LONG).show() },
@@ -100,7 +110,7 @@ fun Fragment.sendToPhone(assetId: String) {
                     setBackgroundColor(Color.WHITE)
                     setPadding(ctx.dp(28), ctx.dp(24), ctx.dp(28), ctx.dp(20))
                     addView(TextView(ctx).apply {
-                        text = "Scan with your phone"
+                        text = "Scan with your phone\n$what"
                         textSize = 22f
                         setTextColor(Color.BLACK)
                         gravity = Gravity.CENTER
@@ -122,10 +132,12 @@ fun Fragment.sendToPhone(assetId: String) {
 }
 
 /** Text input dialog for the TV keyboard. */
-fun Fragment.askText(title: String, onText: (String) -> Unit) {
+fun Fragment.askText(title: String, button: String = "Search", initial: String = "", onText: (String) -> Unit) {
     val ctx = requireContext()
     val input = EditText(ctx).apply {
         hint = title
+        setText(initial)
+        setSelection(initial.length)
         isSingleLine = true
         inputType = InputType.TYPE_CLASS_TEXT
         imeOptions = EditorInfo.IME_ACTION_SEARCH
@@ -134,7 +146,7 @@ fun Fragment.askText(title: String, onText: (String) -> Unit) {
     val dialog = AlertDialog.Builder(ctx)
         .setTitle(title)
         .setView(input)
-        .setPositiveButton("Search") { _, _ -> input.text.toString().trim().takeIf { it.isNotEmpty() }?.let(onText) }
+        .setPositiveButton(button) { _, _ -> input.text.toString().trim().takeIf { it.isNotEmpty() }?.let(onText) }
         .setNegativeButton("Cancel", null)
         .create()
     input.setOnEditorActionListener { _, action, event ->

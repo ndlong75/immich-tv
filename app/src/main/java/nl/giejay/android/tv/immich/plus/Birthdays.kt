@@ -64,7 +64,7 @@ fun Fragment.editBirthday(person: Person, onSaved: (String?) -> Unit) {
 }
 
 /** Small pill at the bottom of a page telling which remote button does what. */
-fun Fragment.showHint(text: String) {
+fun Fragment.showHint(text: String, hideAfterMs: Long = 0) {
     val root = view as? android.widget.FrameLayout ?: return
     val ctx = root.context
     root.findViewWithTag<android.view.View>("plus_hint")?.let { root.removeView(it) }
@@ -83,4 +83,7 @@ fun Fragment.showHint(text: String) {
         android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
         android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL
     ).apply { bottomMargin = ctx.dp(20) })
+    if (hideAfterMs > 0) root.findViewWithTag<android.view.View>("plus_hint")?.let { hint ->
+        hint.postDelayed({ hint.animate().alpha(0f).setDuration(400).withEndAction { (hint.parent as? android.view.ViewGroup)?.removeView(hint) } }, hideAfterMs)
+    }
 }

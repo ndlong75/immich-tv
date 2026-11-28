@@ -1,5 +1,8 @@
 package nl.giejay.android.tv.immich.album
 
+import nl.giejay.android.tv.immich.plus.MenuItem
+import nl.giejay.android.tv.immich.plus.sendAlbumToPhone
+
 import androidx.navigation.fragment.findNavController
 import arrow.core.Either
 import nl.giejay.android.tv.immich.api.ApiClient
@@ -35,6 +38,12 @@ class AlbumDetailsFragment : GenericAssetFragment() {
 
     // Only used while sorting on RANDOM; recreated whenever sort or filter changes (see clearState)
     private var randomLoader: RandomAlbumAssetLoader? = null
+
+    override fun menuHint() = "☰ Menu: send album to phone · select photos · jump to date"
+
+    override fun extraMenuItems(): List<MenuItem> = listOf(
+        "Send whole album to phone" to { sendAlbumToPhone(albumId, albumName) }
+    )
 
     override fun getFavoritesKey(): BooleanPref {
         albumId = AlbumDetailsFragmentArgs.fromBundle(requireArguments()).albumId

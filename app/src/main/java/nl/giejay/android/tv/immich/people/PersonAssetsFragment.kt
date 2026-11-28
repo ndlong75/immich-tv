@@ -1,6 +1,5 @@
 package nl.giejay.android.tv.immich.people
 
-import android.app.AlertDialog
 import android.os.Bundle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
@@ -10,7 +9,7 @@ import nl.giejay.android.tv.immich.api.model.Person
 import nl.giejay.android.tv.immich.plus.PlusApi
 import nl.giejay.android.tv.immich.plus.currentAge
 import nl.giejay.android.tv.immich.plus.editBirthday
-import nl.giejay.android.tv.immich.plus.showHint
+import nl.giejay.android.tv.immich.plus.MenuItem
 import arrow.core.Either
 import nl.giejay.android.tv.immich.api.ApiClient
 import nl.giejay.android.tv.immich.api.model.Asset
@@ -32,24 +31,18 @@ class PersonAssetsFragment : GenericAssetFragment() {
         }
     }
 
-    override fun onViewCreated(view: android.view.View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
-        showHint("Press ☰ Menu to set a birthday or jump to a date")
-    }
-
     private fun titleText() = personName + (currentAge(birthDate)?.let { " · age $it" } ?: "")
 
-    /** Menu: set birthday or jump to a date. */
-    override fun onMenuKey() {
-        val items = arrayOf(if (birthDate == null) "Set birthday" else "Change birthday", "Jump to date")
-        AlertDialog.Builder(requireContext()).setItems(items) { _, which ->
-            if (which == 1) super.onMenuKey()
-            else editBirthday(Person(personName, UUID.fromString(personId), "", birthDate = birthDate)) {
+    override fun menuHint() = "☰ Menu: birthday · select photos to send or add to an album · jump to date"
+
+    override fun extraMenuItems(): List<MenuItem> = listOf(
+        (if (birthDate == null) "Set birthday" else "Change birthday") to {
+            editBirthday(Person(personName, UUID.fromString(personId), "", birthDate = birthDate)) {
                 birthDate = it
                 title = titleText()
             }
-        }.show()
-    }
+        }
+    )
 
     override suspend fun loadItems(
         apiClient: ApiClient,

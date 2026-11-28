@@ -8,6 +8,12 @@
 - Folders no longer crashes.
 - Sidebar: clear highlight on the selected item. Partners tab removed.
 - Settings: "What's new" and "Check for updates" (installs new versions from the home server).
+- Select several photos and send them to a phone: in Photos, an album or a person, press Menu, choose "Select photos", tick with OK, then Menu again.
+- Albums: add selected photos (or a whole Timeline day) to an album, or create a new one, then send the album to a phone. In an album, Menu offers "Send whole album to phone".
+- Timeline: Menu sends the focused day to a phone.
+- Send to phone links use the public address pic.lovahari.net, so they work outside home Wi-Fi.
+- "Show in timeline" now lands on the photo.
+- Hints at the bottom of the screen show what the Menu button does.
 
 6.1.14
 - Updated to Immich TV 7.0: people screensaver, random sort in albums, favorites filter.

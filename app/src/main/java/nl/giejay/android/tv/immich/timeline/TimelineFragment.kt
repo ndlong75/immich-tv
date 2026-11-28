@@ -1,5 +1,10 @@
 package nl.giejay.android.tv.immich.timeline
 
+import nl.giejay.android.tv.immich.plus.addToAlbum
+import nl.giejay.android.tv.immich.plus.sendToPhone
+import nl.giejay.android.tv.immich.plus.showHint
+import nl.giejay.android.tv.immich.plus.showMenu
+
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import arrow.core.Either
@@ -172,6 +177,7 @@ class TimelineFragment : BrandedSupportFragment(), BrowseSupportFragment.MainFra
         clearBackground()
         // Fragment host is usually still null here; hide again after notifyViewCreated.
         hideBrowseTitle()
+        if (partner == null) showHint("☰ Menu: send this day to phone · add to album · jump to date", hideAfterMs = 6000)
 
         progressBar = view.findViewById(R.id.browse_progressbar)
         recyclerView = view.findViewById(R.id.timeline_recycler)
@@ -403,7 +409,7 @@ class TimelineFragment : BrandedSupportFragment(), BrowseSupportFragment.MainFra
                     if (event != null && event.keyCode == KeyEvent.KEYCODE_MENU && event.action == KeyEvent.ACTION_DOWN &&
                         SystemClock.uptimeMillis() - event.eventTime < 800
                     ) {
-                        showDatePicker()
+                        showTimelineMenu()
                     }
                 }
             }
@@ -418,6 +424,21 @@ class TimelineFragment : BrandedSupportFragment(), BrowseSupportFragment.MainFra
     }
 
     private var datePicker: Dialog? = null
+
+    /** fork: ☰ Menu — send or save the focused day, or jump to a date. */
+    private fun showTimelineMenu() {
+        if (!isAdded || datePicker?.isShowing == true) return
+        val day = viewModel.lastSelectedDayKey
+        val ids = if (partner != null || day == null) emptyList() else viewModel.bucketAssets.value.values.flatten()
+            .filter { it.localCaptureDate().toString() == day }
+            .map { it.id }
+        if (ids.isEmpty()) return showDatePicker()
+        showMenu(listOf(
+            "Send this day to phone (${ids.size})" to { sendToPhone(ids) },
+            "Add this day to an album (${ids.size})" to { addToAlbum(ids) },
+            "Jump to date" to { showDatePicker() }
+        ))
+    }
 
     private fun showDatePicker() {
         val buckets = viewModel.buckets.value

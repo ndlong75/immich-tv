@@ -82,6 +82,9 @@ abstract class VerticalCardGridFragment<ITEM> : GridFragment() {
     abstract fun onItemClicked(card: Card)
     protected open fun onItemLongClicked(card: Card) {}
 
+    /** fork: select mode in photo grids; true when the click only ticked/unticked the card. */
+    protected open fun onPickToggle(card: Card): Boolean = false
+
     protected fun removeItem(card: Card, matches: (ITEM) -> Boolean) {
         adapter.remove(card)
         assets = assets.filterNot(matches)
@@ -137,7 +140,7 @@ abstract class VerticalCardGridFragment<ITEM> : GridFragment() {
                 card.selected = !card.selected
                 adapter.notifyArrayItemRangeChanged(currentSelectedIndex, 1)
                 onItemSelected(card, currentSelectedIndex)
-            } else {
+            } else if (!onPickToggle(card)) {
                 onItemClicked(card)
             }
         }

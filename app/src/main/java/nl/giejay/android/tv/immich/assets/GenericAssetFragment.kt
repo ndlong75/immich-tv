@@ -1,5 +1,12 @@
 package nl.giejay.android.tv.immich.assets
 
+import androidx.activity.OnBackPressedCallback
+import nl.giejay.android.tv.immich.plus.MenuItem
+import nl.giejay.android.tv.immich.plus.addToAlbum
+import nl.giejay.android.tv.immich.plus.sendToPhone
+import nl.giejay.android.tv.immich.plus.showHint
+import nl.giejay.android.tv.immich.plus.showMenu
+
 import android.app.AlertDialog
 import android.os.Bundle
 import java.time.ZoneId
@@ -103,9 +110,48 @@ abstract class GenericAssetFragment : VerticalCardGridFragment<Asset>() {
 
     override fun onItemLongClicked(card: Card) {
         AlertDialog.Builder(requireContext())
-            .setItems(arrayOf("Archive")) { _, _ -> archive(card) }
+            .setItems(arrayOf("Select", "Archive")) { _, which -> if (which == 0) startPick(card) else archive(card) }
             .show()
     }
+
+    // fork: select mode (☰ Menu → Select photos): OK ticks photos to send to a phone or add to an album.
+    private var pickMode = false
+    private val pickedIds = LinkedHashSet<String>()
+    private val backEndsPick = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = endPick()
+    }
+
+    override fun onPickToggle(card: Card): Boolean {
+        if (!pickMode) return false
+        card.selected = !card.selected
+        if (card.selected) pickedIds.add(card.id) else pickedIds.remove(card.id)
+        adapter.notifyArrayItemRangeChanged(adapter.indexOf(card), 1)
+        showHint("${pickedIds.size} selected · OK to tick · ☰ Menu to send or add to album · Back to stop")
+        return true
+    }
+
+    private fun startPick(first: Card? = null) {
+        pickMode = true
+        backEndsPick.isEnabled = true
+        showHint("Select mode · OK to tick photos · ☰ Menu to send or add to album · Back to stop")
+        first?.let { onPickToggle(it) }
+    }
+
+    private fun endPick() {
+        pickMode = false
+        backEndsPick.isEnabled = false
+        pickedIds.clear()
+        for (i in 0 until adapter.size()) {
+            val c = adapter.get(i) as? Card ?: continue
+            if (c.selected) { c.selected = false; adapter.notifyArrayItemRangeChanged(i, 1) }
+        }
+        showHint(menuHint())
+    }
+
+    protected open fun menuHint() = "☰ Menu: select photos to send or add to an album · jump to date"
+
+    /** Extra entries for the ☰ Menu of this page (e.g. birthday, send album). */
+    protected open fun extraMenuItems(): List<MenuItem> = emptyList()
 
     private fun archive(card: Card) {
         lifecycleScope.launch {
@@ -177,6 +223,8 @@ abstract class GenericAssetFragment : VerticalCardGridFragment<Asset>() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         if (!PreferenceManager.isLoggedId()) return
+        requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, backEndsPick)
+        showHint(menuHint())
         viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
             val buckets = loadDateBuckets(apiClient)?.takeIf { it.isNotEmpty() } ?: return@launch
             withContext(Dispatchers.Main) { dateBuckets = buckets }
@@ -194,11 +242,26 @@ abstract class GenericAssetFragment : VerticalCardGridFragment<Asset>() {
     }
 
     override fun onMenuKey() {
-        if (dateBuckets.isEmpty() || datePicker?.isShowing == true) return
-        datePicker = TimelineDatePicker.show(requireContext(), dateBuckets) { bucketKey ->
-            jumpToMonth(bucketKey)
-            focusGrid()
+        if (datePicker?.isShowing == true) return
+        val items = mutableListOf<MenuItem>()
+        if (pickMode) {
+            val ids = pickedIds.toList()
+            if (ids.isNotEmpty()) {
+                items += "Send ${ids.size} to phone" to { sendToPhone(ids) }
+                items += "Add ${ids.size} to album" to { addToAlbum(ids) { endPick() } }
+            }
+            items += "Stop selecting" to { endPick() }
+        } else {
+            items += "Select photos" to { startPick() }
         }
+        items += extraMenuItems()
+        if (dateBuckets.isNotEmpty()) items += "Jump to date" to {
+            datePicker = TimelineDatePicker.show(requireContext(), dateBuckets) { bucketKey ->
+                jumpToMonth(bucketKey)
+                focusGrid()
+            }
+        }
+        showMenu(items)
     }
 
     open fun showMediaCount(): Boolean {

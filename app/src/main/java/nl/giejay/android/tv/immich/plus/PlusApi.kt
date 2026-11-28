@@ -3,6 +3,7 @@ package nl.giejay.android.tv.immich.plus
 import arrow.core.Either
 import nl.giejay.android.tv.immich.api.ApiClientConfig
 import nl.giejay.android.tv.immich.api.ApiClientFactory
+import nl.giejay.android.tv.immich.api.model.Album
 import nl.giejay.android.tv.immich.api.model.Asset
 import nl.giejay.android.tv.immich.api.model.Person
 import nl.giejay.android.tv.immich.api.model.SearchResponse
@@ -46,6 +47,12 @@ interface PlusService {
     @GET("server/config")
     suspend fun serverConfig(): Response<ServerConfig>
 
+    @POST("albums")
+    suspend fun createAlbum(@Body body: CreateAlbumBody): Response<Album>
+
+    @PUT("albums/{id}/assets")
+    suspend fun addToAlbum(@Path("id") id: String, @Body body: BulkIdsBody): Response<List<com.google.gson.JsonObject>>
+
     @POST("shared-links")
     suspend fun shareLink(@Body body: ShareLinkBody): Response<ShareLinkResponse>
 }
@@ -70,8 +77,9 @@ data class MetadataSearchBody(
 )
 
 data class ShareLinkBody(
-    val assetIds: List<String>,
-    val type: String = "INDIVIDUAL",
+    val assetIds: List<String>? = null,
+    val albumId: String? = null,
+    val type: String = if (albumId != null) "ALBUM" else "INDIVIDUAL",
     val allowDownload: Boolean = true,
     val showMetadata: Boolean = true,
     val expiresAt: String = Instant.now().plus(7, ChronoUnit.DAYS).toString()
@@ -80,6 +88,10 @@ data class ShareLinkBody(
 data class ShareLinkResponse(val key: String?, val slug: String?)
 
 data class ServerConfig(val externalDomain: String?)
+
+data class CreateAlbumBody(val albumName: String, val assetIds: List<String>)
+
+data class BulkIdsBody(val ids: List<String>)
 
 /** Public address for share links when the server has no "External domain" set. */
 const val PUBLIC_SHARE_HOST = "https://pic.lovahari.net"
@@ -127,11 +139,24 @@ class PlusApi private constructor(val config: ApiClientConfig) {
         return executeAPICall(200) { service.updatePerson(personId, json.toRequestBody("application/json".toMediaType())) }
     }
 
-    /** Public link to one photo, valid for 7 days, on the server's external domain (else [PUBLIC_SHARE_HOST]). */
-    suspend fun shareUrl(assetId: String): Either<String, String> {
+    suspend fun createAlbum(name: String, assetIds: List<String>): Either<String, Album> =
+        executeAPICall(201) { service.createAlbum(CreateAlbumBody(name, assetIds)) }
+
+    suspend fun addToAlbum(albumId: String, assetIds: List<String>): Either<String, Int> =
+        executeAPICall(200) { service.addToAlbum(albumId, BulkIdsBody(assetIds)) }
+            .map { r -> r.count { it.get("success")?.asBoolean == true } }
+
+    /** Public link to some photos, valid for 7 days. */
+    suspend fun shareUrl(assetIds: List<String>): Either<String, String> = share(ShareLinkBody(assetIds = assetIds))
+
+    /** Public link to a whole album, valid for 7 days. */
+    suspend fun shareAlbumUrl(albumId: String): Either<String, String> = share(ShareLinkBody(albumId = albumId))
+
+    /** Link on the server's external domain, else [PUBLIC_SHARE_HOST]. */
+    private suspend fun share(body: ShareLinkBody): Either<String, String> {
         val host = executeAPICall(200) { service.serverConfig() }.getOrNull()?.externalDomain
             ?.takeIf { it.isNotBlank() } ?: PUBLIC_SHARE_HOST
-        return executeAPICall(201) { service.shareLink(ShareLinkBody(listOf(assetId))) }.fold({ Either.Left(it) }, { r ->
+        return executeAPICall(201) { service.shareLink(body) }.fold({ Either.Left(it) }, { r ->
             val path = r.slug?.let { "s/$it" } ?: r.key?.let { "share/$it" }
             if (path == null) Either.Left("No link returned") else Either.Right("${host.trimEnd('/')}/$path")
         })
