@@ -47,3 +47,4 @@ jobs:
       with:
           name: immich-tv-debug.apk
           path: ./app/build/outputs/apk/debug/*.apk
+          retention-days: 3
