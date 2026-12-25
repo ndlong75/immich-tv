@@ -2,6 +2,7 @@ package nl.giejay.android.tv.immich.slider
 
 import nl.giejay.android.tv.immich.plus.ageLabel
 import nl.giejay.android.tv.immich.plus.sendToPhone
+import nl.giejay.android.tv.immich.plus.showPhotoMap
 import nl.giejay.android.tv.immich.api.ApiClientFactory
 import android.annotation.SuppressLint
 import android.os.Bundle
@@ -112,7 +113,10 @@ class ImmichMediaSlider : MediaSliderFragment() {
                     people = asset?.people.orEmpty().map {
                         SliderPerson(it.id.toString(), it.name, ageLabel(it.birthDate, asset?.exifInfo?.dateTimeOriginal ?: asset?.fileCreatedAt))
                     },
-                    lines = asset?.let { AssetInfoFormatter.lines(it) }.orEmpty()
+                    lines = asset?.let { AssetInfoFormatter.lines(it) }.orEmpty(),
+                    location = asset?.exifInfo?.let { exif ->
+                        exif.latitude?.let { lat -> exif.longitude?.let { lon -> lat to lon } }
+                    }
                 )
             },
             avatarUrl = { ApiUtil.getPersonThumbnail(UUID.fromString(it.id)) },
@@ -123,7 +127,8 @@ class ImmichMediaSlider : MediaSliderFragment() {
                 )
             },
             onShowInTimeline = { showInTimeline(it, apiClient) },
-            onSendToPhone = { sendToPhone(it.id) }
+            onSendToPhone = { sendToPhone(it.id) },
+            onMap = { lat, lon -> showPhotoMap(requireContext(), lat, lon) }
         )
         config.viewPlugins += infoPanel
         config.keyEventPlugins = listOf(infoPanel) + config.keyEventPlugins

@@ -35,7 +35,8 @@ class InfoPanelPlugin(
     private val avatarUrl: (SliderPerson) -> String,
     private val onPerson: (SliderPerson) -> Unit,
     private val onShowInTimeline: (SliderItem) -> Unit,
-    private val onSendToPhone: ((SliderItem) -> Unit)? = null
+    private val onSendToPhone: ((SliderItem) -> Unit)? = null,
+    private val onMap: ((Double, Double) -> Unit)? = null
 ) : SliderViewPlugin<Unit>, SliderKeyEventPlugin {
 
     private var panel: LinearLayout? = null
@@ -48,7 +49,17 @@ class InfoPanelPlugin(
     private var selected = 0
     private val consumedDown = HashSet<Int>()
 
-    private val total get() = people.size + 1 + (if (onSendToPhone != null) 1 else 0) // people + "Show in timeline" (+ "Send to phone")
+    /** Entries below the people; "Map" only for photos that have a location. */
+    private val actions: List<Pair<String, (SliderItem) -> Unit>>
+        get() = listOfNotNull(
+            current?.id?.let { infoCache[it]?.location }?.let { (lat, lon) ->
+                onMap?.let { showMap -> "Map" to { _: SliderItem -> showMap(lat, lon) } }
+            },
+            "Show in timeline" to onShowInTimeline,
+            onSendToPhone?.let { "Send to phone" to it }
+        )
+
+    private val total get() = people.size + actions.size
 
     override fun attachView(rootView: ConstraintLayout, state: Unit?) {
         this.rootView = rootView
@@ -173,12 +184,9 @@ class InfoPanelPlugin(
     private fun activate() {
         val item = current ?: return hide()
         val person = people.getOrNull(selected)
+        val action = actions.getOrNull(selected - people.size)
         hide()
-        when {
-            person != null -> onPerson(person)
-            selected == people.size -> onShowInTimeline(item)
-            else -> onSendToPhone?.invoke(item)
-        }
+        if (person != null) onPerson(person) else action?.second?.invoke(item)
     }
 
     private fun metadataHolder(): View? = rootView?.findViewById(R.id.meta_data_holder)
@@ -226,7 +234,7 @@ class InfoPanelPlugin(
                 row.addView(label(ctx, person.name?.takeIf { it.isNotBlank() } ?: "?", 12f, false))
                 person.detail?.let { row.addView(label(ctx, it, 11f, false).apply { alpha = 0.75f }) }
             } else {
-                row.addView(label(ctx, if (index == people.size) "Show in timeline" else "Send to phone", 14f, true))
+                row.addView(label(ctx, actions[index - people.size].first, 14f, true))
             }
             panel.addView(row, LinearLayout.LayoutParams(dp(ctx, 110), LinearLayout.LayoutParams.WRAP_CONTENT))
         }
