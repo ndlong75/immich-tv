@@ -1,5 +1,5 @@
 6.1.16
-- Map: in the photo viewer press Up and choose "Map" to see where the photo was taken (only for photos that have a location).
+- Map: in the photo viewer press Up and choose "Map" to see where the photo was taken (only for photos that have a location). Arrows move, fast-forward/rewind zoom, Menu picks the layer (map, satellite, terrain) and places (restaurants, cafés, banks and more), OK shows details of a place.
 
 6.1.15
 - New "For you" start page: memories, recent photos, people, places, favorites and albums. Opens instantly from cache.

@@ -1,0 +1,206 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>/*LEAFLET_CSS*/</style>
+<style>
+  html, body, #map { margin: 0; width: 100%; height: 100%; background: #e8e6e1; }
+  body { font-family: Roboto, sans-serif; color: #202124; overflow: hidden; }
+  .box { position: fixed; z-index: 1000; background: #fff; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.35); }
+  #cross { position: fixed; z-index: 900; left: 50%; top: 50%; width: 22px; height: 22px; margin: -13px 0 0 -13px;
+           border: 2px solid #202124; border-radius: 50%; box-shadow: 0 0 0 2px #fff; }
+  #chips { position: fixed; z-index: 1000; top: 12px; left: 12px; right: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { background: #fff; border-radius: 16px; padding: 5px 12px; font-size: 13px; box-shadow: 0 1px 5px rgba(0,0,0,.35); }
+  #menu { top: 8px; bottom: 8px; left: 8px; width: 240px; padding: 8px 0; overflow: hidden; display: none; }
+  .head { font-size: 11px; font-weight: bold; color: #5f6368; padding: 6px 16px 2px; text-transform: uppercase; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 4px 16px; font-size: 14px; }
+  .row.sel { background: #d2e3fc; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+  .tick { margin-left: auto; color: #1a73e8; font-weight: bold; }
+  #card { right: 12px; bottom: 44px; max-width: 320px; padding: 14px 18px; font-size: 14px; line-height: 1.45; display: none; }
+  #card b { font-size: 17px; }
+  #status { position: fixed; z-index: 1000; left: 50%; bottom: 40px; transform: translateX(-50%); background: #202124; color: #fff;
+            border-radius: 8px; padding: 6px 14px; font-size: 13px; display: none; white-space: nowrap; }
+  #hint { position: fixed; z-index: 1000; left: 50%; bottom: 8px; transform: translateX(-50%); background: rgba(0,0,0,.7); color: #fff;
+          border-radius: 8px; padding: 4px 14px; font-size: 12px; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="cross"></div>
+<div id="chips"></div>
+<div id="menu" class="box"></div>
+<div id="card" class="box"></div>
+<div id="status"></div>
+<div id="hint">◀▲▼▶ Move · ⏩⏪ Zoom · ≡ Layers &amp; places · OK Details · Back</div>
+<script>/*LEAFLET_JS*/</script>
+<script>
+"use strict";
+const [lat, lon] = [/*LAT*/0, /*LON*/0];
+const esri = name => `https://server.arcgisonline.com/ArcGIS/rest/services/${name}/MapServer/tile/{z}/{y}/{x}`;
+const tiles = (url, extra) => L.tileLayer(url, Object.assign({ maxZoom: 20 }, extra));
+
+const LAYERS = [
+  { name: "Map", layer: tiles(esri("World_Street_Map"), { maxNativeZoom: 19, attribution: "© Esri" }) },
+  { name: "Satellite", layer: L.layerGroup([
+      tiles(esri("World_Imagery"), { maxNativeZoom: 18, attribution: "Imagery © Esri" }),
+      tiles(esri("Reference/World_Transportation"), { maxNativeZoom: 18 }),
+      tiles(esri("Reference/World_Boundaries_and_Places"), { maxNativeZoom: 18 })]) },
+  { name: "Terrain", layer: tiles(esri("World_Topo_Map"), { maxNativeZoom: 19, attribution: "© Esri" }) }
+];
+
+// label, colour, category names of Esri's place search
+const PLACES = [
+  ["Restaurants", "#e8710a", "Restaurant"],
+  ["Cafés", "#8d6e63", "Coffee Shop"],
+  ["Banks & ATMs", "#1a73e8", "Bank,ATM"],
+  ["Gas stations", "#00897b", "Gas Station"],
+  ["Hotels", "#d81b60", "Hotel"],
+  ["Shops", "#1565c0", "Grocery,Convenience Store,Shopping Center"],
+  ["Hospitals", "#d93025", "Hospital,Medical Clinic,Pharmacy"],
+  ["Sights", "#188038", "Tourist Attraction,Museum"]
+].map(([name, colour, category]) => ({ name, colour, category, on: false, group: L.layerGroup(), found: [], seq: 0 }));
+
+const FINDER = "https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates";
+const MIN_PLACE_ZOOM = 14;
+
+const map = L.map("map", { zoomControl: false, keyboard: false, maxZoom: 20 }).setView([lat, lon], 16);
+L.control.scale({ position: "bottomleft", imperial: false }).addTo(map);
+let base = 0;
+LAYERS[base].layer.addTo(map);
+L.circleMarker([lat, lon], { radius: 10, color: "#fff", weight: 3, fillColor: "#ea4335", fillOpacity: 1 })
+  .bindTooltip("Photo", { permanent: true, direction: "top", offset: [0, -10] }).addTo(map);
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let menuOpen = false, selected = 0, statusTimer = 0;
+
+function status(text, keep) {
+  clearTimeout(statusTimer);
+  $("status").textContent = text || "";
+  $("status").style.display = text ? "block" : "none";
+  if (text && !keep) statusTimer = setTimeout(() => status(""), 3000);
+}
+
+const items = () => [
+  ...LAYERS.map((l, i) => ({ head: "Layers", name: l.name, on: i === base, run: () => setBase(i) })),
+  ...PLACES.map(p => ({ head: "Places", name: p.name, colour: p.colour, on: p.on, run: () => togglePlace(p) })),
+  { head: "", name: "Back to photo", run: () => { map.setView([lat, lon], 16); closeMenu(); } }
+];
+
+function render() {
+  $("chips").innerHTML = PLACES.filter(p => p.on)
+    .map(p => `<span class="chip" style="border-left:6px solid ${p.colour}">${p.name} · ${p.found.length}</span>`).join("");
+  $("menu").style.display = menuOpen ? "block" : "none";
+  if (!menuOpen) return;
+  let head = null, html = "";
+  items().forEach((it, i) => {
+    if (it.head !== head) { head = it.head; html += `<div class="head">${head || "&nbsp;"}</div>`; }
+    html += `<div class="row${i === selected ? " sel" : ""}">`
+      + (it.colour ? `<span class="dot" style="background:${it.colour}"></span>` : "")
+      + `${it.name}${it.on ? '<span class="tick">✓</span>' : ""}</div>`;
+  });
+  $("menu").innerHTML = html;
+  const row = $("menu").querySelector(".row.sel");
+  if (row) row.scrollIntoView({ block: "nearest" });
+}
+
+function setBase(i) {
+  map.removeLayer(LAYERS[base].layer);
+  base = i;
+  LAYERS[base].layer.addTo(map);
+  render();
+}
+
+function togglePlace(p) {
+  p.on = !p.on;
+  if (p.on) { p.group.addTo(map); loadPlaces(p); }
+  else { p.seq++; map.removeLayer(p.group); p.group.clearLayers(); p.found = []; status(""); }
+  render();
+}
+
+async function loadPlaces(p) {
+  const seq = ++p.seq;
+  if (map.getZoom() < MIN_PLACE_ZOOM) { p.group.clearLayers(); p.found = []; status("Zoom in to see places"); render(); return; }
+  const b = map.getBounds(), c = map.getCenter();
+  const query = new URLSearchParams({ f: "json", category: p.category, maxLocations: 50, outFields: "PlaceName,Place_addr,Phone,Type",
+    location: `${c.lng.toFixed(5)},${c.lat.toFixed(5)}`,
+    searchExtent: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map(v => v.toFixed(5)).join(",") });
+  status(`Looking for ${p.name.toLowerCase()}…`, true);
+  try {
+    const reply = await (await fetch(`${FINDER}?${query}`)).json();
+    if (reply.error) throw new Error(reply.error.message);
+    if (seq !== p.seq) return;
+    p.group.clearLayers();
+    p.found = reply.candidates.map(x => ({ at: [x.location.y, x.location.x], tags: x.attributes, type: p.name }));
+    p.found.forEach(f => {
+      const marker = L.circleMarker(f.at, { radius: 7, color: "#fff", weight: 2, fillColor: p.colour, fillOpacity: 1 });
+      if (f.tags.PlaceName && map.getZoom() >= 19) marker.bindTooltip(esc(f.tags.PlaceName), { permanent: true, direction: "right" });
+      marker.addTo(p.group);
+    });
+    status(p.found.length ? "" : `No ${p.name.toLowerCase()} here`);
+  } catch (e) {
+    if (seq !== p.seq) return;
+    status(`Could not load ${p.name.toLowerCase()}`);
+  }
+  render();
+}
+
+// Details of the pin closest to the centre crosshair.
+function showCard() {
+  const centre = map.latLngToContainerPoint(map.getCenter());
+  let best = null, distance = 60;
+  PLACES.filter(p => p.on).forEach(p => p.found.forEach(f => {
+    const d = centre.distanceTo(map.latLngToContainerPoint(f.at));
+    if (d < distance) { best = f; distance = d; }
+  }));
+  if (!best) { status("Move the circle onto a pin, then press OK"); return; }
+  const t = best.tags;
+  const metres = Math.round(L.latLng(best.at).distanceTo([lat, lon]));
+  $("card").innerHTML = `<b>${esc(t.PlaceName || best.type)}</b><br>${esc(t.Type || best.type)}`
+    + [t.Place_addr, t.Phone].filter(Boolean).map(v => "<br>" + esc(v)).join("")
+    + `<br>${metres < 1000 ? metres + " m" : (metres / 1000).toFixed(1) + " km"} from the photo`;
+  $("card").style.display = "block";
+}
+
+function closeMenu() { menuOpen = false; render(); }
+const cardOpen = () => $("card").style.display === "block";
+const closeCard = () => { $("card").style.display = "none"; };
+
+// Called by the app for every remote button. Returns false only when "back" should close the map.
+function onKey(key) {
+  if (key === "back") {
+    if (menuOpen) { closeMenu(); return true; }
+    if (cardOpen()) { closeCard(); return true; }
+    return false;
+  }
+  if (key === "menu") { menuOpen = !menuOpen; selected = base; closeCard(); render(); return true; }
+  if (menuOpen) {
+    const list = items();
+    if (key === "up") selected = (selected + list.length - 1) % list.length;
+    if (key === "down") selected = (selected + 1) % list.length;
+    if (key === "ok") list[selected].run();
+    if (key === "left" || key === "right") menuOpen = false;
+    render();
+    return true;
+  }
+  const step = Math.round(Math.min(innerWidth, innerHeight) / 4);
+  const moves = { up: [0, -step], down: [0, step], left: [-step, 0], right: [step, 0] };
+  if (moves[key]) { closeCard(); map.panBy(moves[key]); }
+  if (key === "zoomin") { closeCard(); map.zoomIn(); }
+  if (key === "zoomout") { closeCard(); map.zoomOut(); }
+  if (key === "ok") { if (cardOpen()) closeCard(); else showCard(); }
+  return true;
+}
+
+// Reload places for the new area once the map has stopped moving.
+let reloadTimer = 0;
+map.on("moveend", () => {
+  clearTimeout(reloadTimer);
+  reloadTimer = setTimeout(() => PLACES.filter(p => p.on).forEach(loadPlaces), 900);
+});
+render();
+</script>
+</body>
+</html>
