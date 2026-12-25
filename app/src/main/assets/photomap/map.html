@@ -69,8 +69,11 @@ const map = L.map("map", { zoomControl: false, keyboard: false, maxZoom: 20 }).s
 L.control.scale({ position: "bottomleft", imperial: false }).addTo(map);
 let base = 0;
 LAYERS[base].layer.addTo(map);
-L.circleMarker([lat, lon], { radius: 10, color: "#fff", weight: 3, fillColor: "#ea4335", fillOpacity: 1 })
-  .bindTooltip("Photo", { permanent: true, direction: "top", offset: [0, -10] }).addTo(map);
+L.circleMarker([lat, lon], { radius: 13, color: "#fff", weight: 4, fillColor: "#ea4335", fillOpacity: 1 })
+  .bindTooltip("Photo", { permanent: true, direction: "top", offset: [0, -13] }).addTo(map);
+const photo = { at: [lat, lon], photo: true };
+const ring = L.circleMarker([lat, lon], { radius: 20, color: "#1a73e8", weight: 5, fill: false });
+const SNAP = 90; // pixels around the centre circle that OK still picks up
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -106,6 +109,30 @@ function render() {
   if (row) row.scrollIntoView({ block: "nearest" });
 }
 
+// Everything OK can open: the photo pin and the places on the map.
+const targets = () => [photo, ...PLACES.filter(p => p.on).flatMap(p => p.found)];
+const screenPoint = at => map.latLngToContainerPoint(at);
+
+function nearest() {
+  const centre = map.getSize().divideBy(2);
+  let best = null, distance = SNAP;
+  targets().forEach(t => {
+    const d = centre.distanceTo(screenPoint(t.at));
+    if (d < distance) { best = t; distance = d; }
+  });
+  return best;
+}
+
+// Ring (and name) on the pin that OK will open, so it needs no exact aim.
+function mark(target) {
+  ring.unbindTooltip();
+  if (!target) { map.removeLayer(ring); return; }
+  ring.setLatLng(target.at).addTo(map);
+  if (target.tags && target.tags.PlaceName)
+    ring.bindTooltip(esc(target.tags.PlaceName), { permanent: true, direction: "bottom", offset: [0, 18] });
+}
+const aim = () => { if (!cardOpen()) mark(nearest()); };
+
 function setBase(i) {
   map.removeLayer(LAYERS[base].layer);
   base = i;
@@ -116,12 +143,14 @@ function setBase(i) {
 function togglePlace(p) {
   p.on = !p.on;
   if (p.on) { p.group.addTo(map); loadPlaces(p); }
-  else { p.seq++; map.removeLayer(p.group); p.group.clearLayers(); p.found = []; status(""); }
+  else { p.seq++; map.removeLayer(p.group); p.group.clearLayers(); p.found = []; p.area = null; status(""); }
   render();
+  aim();
 }
 
 async function loadPlaces(p) {
   const seq = ++p.seq;
+  p.area = { zoom: map.getZoom(), centre: map.getCenter() };
   if (map.getZoom() < MIN_PLACE_ZOOM) { p.group.clearLayers(); p.found = []; status("Zoom in to see places"); render(); return; }
   const b = map.getBounds(), c = map.getCenter();
   const query = new URLSearchParams({ f: "json", category: p.category, maxLocations: 50, outFields: "PlaceName,Place_addr,Phone,Type",
@@ -135,7 +164,7 @@ async function loadPlaces(p) {
     p.group.clearLayers();
     p.found = reply.candidates.map(x => ({ at: [x.location.y, x.location.x], tags: x.attributes, type: p.name }));
     p.found.forEach(f => {
-      const marker = L.circleMarker(f.at, { radius: 7, color: "#fff", weight: 2, fillColor: p.colour, fillOpacity: 1 });
+      const marker = L.circleMarker(f.at, { radius: 11, color: "#fff", weight: 3, fillColor: p.colour, fillOpacity: 1 });
       if (f.tags.PlaceName && map.getZoom() >= 19) marker.bindTooltip(esc(f.tags.PlaceName), { permanent: true, direction: "right" });
       marker.addTo(p.group);
     });
@@ -145,28 +174,65 @@ async function loadPlaces(p) {
     status(`Could not load ${p.name.toLowerCase()}`);
   }
   render();
+  aim();
 }
 
-// Details of the pin closest to the centre crosshair.
-function showCard() {
-  const centre = map.latLngToContainerPoint(map.getCenter());
-  let best = null, distance = 60;
-  PLACES.filter(p => p.on).forEach(p => p.found.forEach(f => {
-    const d = centre.distanceTo(map.latLngToContainerPoint(f.at));
-    if (d < distance) { best = f; distance = d; }
-  }));
-  if (!best) { status("Move the circle onto a pin, then press OK"); return; }
-  const t = best.tags;
-  const metres = Math.round(L.latLng(best.at).distanceTo([lat, lon]));
-  $("card").innerHTML = `<b>${esc(t.PlaceName || best.type)}</b><br>${esc(t.Type || best.type)}`
-    + [t.Place_addr, t.Phone].filter(Boolean).map(v => "<br>" + esc(v)).join("")
-    + `<br>${metres < 1000 ? metres + " m" : (metres / 1000).toFixed(1) + " km"} from the photo`;
-  $("card").style.display = "block";
+const REVERSE = "https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode";
+let shown = null; // the target whose details are open
+const far = metres => metres < 1000 ? Math.round(metres) + " m" : (metres / 1000).toFixed(1) + " km";
+
+async function showCard(target) {
+  shown = target;
+  mark(target.point ? null : target);
+  const t = target.tags;
+  const title = t ? t.PlaceName || target.type : target.photo ? "Photo taken here" : "This spot";
+  const lines = t ? [t.Type || target.type, t.Place_addr, t.Phone] : [`${target.at[0].toFixed(5)}, ${target.at[1].toFixed(5)}`];
+  const draw = () => {
+    $("card").innerHTML = `<b>${esc(title)}</b>` + lines.filter(Boolean).map(v => "<br>" + esc(v)).join("")
+      + (target.photo ? "" : `<br>${far(L.latLng(target.at).distanceTo([lat, lon]))} from the photo`)
+      + (target.point ? "" : '<br><small style="color:#5f6368">◀▲▼▶ next pin · OK close</small>');
+    $("card").style.display = "block";
+  };
+  draw();
+  if (t) return;
+  try {
+    const reply = await (await fetch(`${REVERSE}?f=json&location=${target.at[1]},${target.at[0]}`)).json();
+    const address = reply.address && (reply.address.LongLabel || reply.address.Match_addr);
+    if (address && shown === target && cardOpen()) { lines.unshift(address); draw(); }
+  } catch (e) { /* the coordinates are already shown */ }
+}
+
+// With details open, the arrows jump from pin to pin.
+function hop(key) {
+  const [dx, dy] = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[key];
+  const list = targets(), from = screenPoint(shown.at), index = list.indexOf(shown);
+  let best = null, cost = Infinity;
+  list.forEach((t, i) => {
+    if (t === shown) return;
+    const d = screenPoint(t.at).subtract(from);
+    let c = Infinity;
+    if (Math.hypot(d.x, d.y) < 4) { // stacked pins: left/right step through them
+      if ((dx > 0 && i > index) || (dx < 0 && i < index)) c = Math.abs(i - index) / 1000;
+    } else {
+      const along = d.x * dx + d.y * dy;
+      if (along > 0) c = along + 2 * Math.abs(d.x * dy - d.y * dx);
+    }
+    if (c < cost) { best = t; cost = c; }
+  });
+  if (!best) { status("No pin that way"); return; }
+  showCard(best);
+  map.panTo(best.at, { animate: false });
 }
 
 function closeMenu() { menuOpen = false; render(); }
 const cardOpen = () => $("card").style.display === "block";
-const closeCard = () => { $("card").style.display = "none"; };
+function closeCard() {
+  if (!cardOpen()) return;
+  $("card").style.display = "none";
+  shown = null;
+  aim();
+  scheduleReload();
+}
 
 // Called by the app for every remote button. Returns false only when "back" should close the map.
 function onKey(key) {
@@ -185,22 +251,41 @@ function onKey(key) {
     render();
     return true;
   }
-  const step = Math.round(Math.min(innerWidth, innerHeight) / 4);
-  const moves = { up: [0, -step], down: [0, step], left: [-step, 0], right: [step, 0] };
-  if (moves[key]) { closeCard(); map.panBy(moves[key]); }
+  if (["up", "down", "left", "right"].includes(key)) {
+    if (cardOpen() && !shown.point) { hop(key); return true; }
+    closeCard();
+    // Small steps for aiming; holding the button speeds up.
+    const now = Date.now();
+    streak = key === lastKey && now - lastTime < 250 ? streak + 1 : 0;
+    lastKey = key; lastTime = now;
+    const step = Math.min(24 + streak * 8, 140);
+    map.panBy({ up: [0, -step], down: [0, step], left: [-step, 0], right: [step, 0] }[key], { animate: false });
+  }
   if (key === "zoomin") { closeCard(); map.zoomIn(); }
   if (key === "zoomout") { closeCard(); map.zoomOut(); }
-  if (key === "ok") { if (cardOpen()) closeCard(); else showCard(); }
+  if (key === "ok") {
+    if (cardOpen()) closeCard();
+    else showCard(nearest() || { at: [map.getCenter().lat, map.getCenter().lng], point: true });
+  }
   return true;
 }
+let lastKey = "", lastTime = 0, streak = 0;
 
-// Reload places for the new area once the map has stopped moving.
+// Reload places once the map has moved well away; reloading on every small step would swap pins while aiming.
 let reloadTimer = 0;
-map.on("moveend", () => {
+function scheduleReload() {
   clearTimeout(reloadTimer);
-  reloadTimer = setTimeout(() => PLACES.filter(p => p.on).forEach(loadPlaces), 900);
-});
+  reloadTimer = setTimeout(() => {
+    if (cardOpen()) return;
+    const centre = map.getSize().divideBy(2), limit = Math.min(innerWidth, innerHeight) / 4;
+    PLACES.filter(p => p.on && (!p.area || p.area.zoom !== map.getZoom() || centre.distanceTo(screenPoint(p.area.centre)) > limit))
+      .forEach(loadPlaces);
+  }, 900);
+}
+map.on("moveend", scheduleReload);
+map.on("move zoomend", aim);
 render();
+aim();
 </script>
 </body>
 </html>
